@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/AndesOps/andesops-labs/actions/workflows/labs.yml"><img src="https://github.com/AndesOps/andesops-labs/actions/workflows/labs.yml/badge.svg?branch=main" alt="Terraform Labs status"></a>
   <img src="https://img.shields.io/badge/terraform-1.10.5-134152" alt="Terraform 1.10.5">
-  <img src="https://img.shields.io/badge/andesops-v0.1.0--alpha.6-f28c38" alt="AndesOps v0.1.0-alpha.6">
+  <img src="https://img.shields.io/badge/andesops-v0.1.0--alpha.7-f28c38" alt="AndesOps v0.1.0-alpha.7">
 </p>
 
 <p align="center">
