@@ -28,7 +28,7 @@ State, plans and reports are not committed or uploaded.
 
 ## Run against AndesOps locally
 
-With a trusted checkout of the private `AndesOps/andesops` repository:
+With a checkout of [AndesOps/andesops](https://github.com/AndesOps/andesops) next to this one:
 
 ```sh
 python -m venv .venv
@@ -43,17 +43,11 @@ explicit reporting of unsupported graph coverage. A failed assertion fails the r
 
 ## GitHub Actions
 
-Pull requests and pushes to main run the Terraform-only checks automatically.
-The separate integration job runs only when manually dispatched on main. It installs
-the AndesOps wheel published in the release pinned by `ANDESOPS_RELEASE` in the workflow,
-after verifying it against the release checksums. It does not check out the core source.
-
-The core releases are private, so the default token cannot download them. Configure
-`ANDESOPS_CORE_READ_TOKEN` as an Actions secret with fine-grained, read-only Contents
-access specifically to `AndesOps/andesops`; never paste its value into logs, code, PRs
-or chat. GitHub has no release-only permission, so this token can also read the source.
-The token is exposed only to the credential check and download steps, not to Terraform
-or the labs. Terraform-only success does **not** mean core integration has passed.
+Pull requests and pushes to main first run the Terraform-only checks, then the
+integration job. It downloads the AndesOps wheel from the public release pinned by
+`ANDESOPS_RELEASE`, verifies its SHA-256 checksum, installs it and runs every scenario
+against it. No token or secret is needed. Terraform-only success does **not** mean the
+integration has passed.
 
 The lab validates plan semantics and observed configuration evidence, not live
 Azure behaviors or actual incident prediction. Provider-specific testing is deferred.
