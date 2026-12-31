@@ -1,12 +1,23 @@
 name: Azure Lab
+run-name: ${{ inputs.action && format('Azure Lab ({0})', inputs.action) || github.event.pull_request.title }}
 
 on:
   pull_request:
     paths: ['azure/**', '.github/workflows/azure.yml']
   workflow_dispatch:
+    inputs:
+      action:
+        description: Create or update the network, or delete it
+        type: choice
+        options: [apply, destroy]
+        default: apply
 
 permissions:
   contents: read
+
+env:
+  # Both plans must use the same mode, or the apply job stops.
+  PLAN_MODE: ${{ inputs.action == 'destroy' && '-destroy' || '-refresh=true' }}
 
 # One run at a time, so that two runs never change the same network.
 concurrency:
@@ -81,9 +92,9 @@ jobs:
         id: plan
         run: |
           # Raw plans can hold sensitive values: keep them in the runner, never as artifacts.
-          terraform plan -input=false -no-color -lock=false -out="$RUNNER_TEMP/tfplan"
+          terraform plan "$PLAN_MODE" -input=false -no-color -lock=false -out="$RUNNER_TEMP/tfplan"
           {
-            echo '## Terraform plan'
+            echo "## Terraform plan (${{ inputs.action == 'destroy' && 'delete the network' || 'create or update' }})"
             echo '```text'
             terraform show -no-color "$RUNNER_TEMP/tfplan" | grep -E '^  # |^Plan:|^No changes'
             echo '```'
@@ -98,7 +109,7 @@ jobs:
           { echo '## AndesOps review'; echo '```text'; cat "$RUNNER_TEMP/review.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   apply:
-    name: Terraform Apply (manual approval)
+    name: Terraform ${{ inputs.action == 'destroy' && 'Destroy' || 'Apply' }} (manual approval)
     needs: plan
     if: needs.plan.outputs.changes == 'true'
     # A required reviewer protects this environment, and Azure only grants write access through it.
@@ -133,7 +144,7 @@ jobs:
           REVIEWED: ${{ needs.plan.outputs.fingerprint }}
         run: |
           # Saved plans record the backend identity, so this job plans again and compares.
-          terraform plan -input=false -no-color -out="$RUNNER_TEMP/tfplan"
+          terraform plan "$PLAN_MODE" -input=false -no-color -out="$RUNNER_TEMP/tfplan"
           terraform show -json "$RUNNER_TEMP/tfplan" > "$RUNNER_TEMP/plan.json"
           python ../scripts/plan_fingerprint.py "$RUNNER_TEMP/plan.json" > "$RUNNER_TEMP/current"
           if [ -z "$REVIEWED" ] || ! grep -qxF "fingerprint=$REVIEWED" "$RUNNER_TEMP/current"; then
