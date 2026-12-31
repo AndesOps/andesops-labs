@@ -1,0 +1,146 @@
+name: Azure Lab
+
+on:
+  pull_request:
+    paths: ['azure/**', '.github/workflows/azure.yml']
+  push:
+    branches: [main]
+    paths: ['azure/**', '.github/workflows/azure.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time, so that two runs never change the same network.
+concurrency:
+  group: azure-lab-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: azure
+
+jobs:
+  validate:
+    name: Validate without Azure access
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.10.5'
+          terraform_wrapper: false
+      - run: terraform fmt -check
+      - run: terraform init -input=false -backend=false -lockfile=readonly
+      - run: terraform validate
+
+  plan:
+    name: Plan and review
+    # Azure only trusts this repository's main branch, so pull requests never get access.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+      fingerprint: ${{ steps.plan.outputs.fingerprint }}
+    env:
+      ARM_USE_OIDC: 'true'
+      ARM_USE_AZUREAD: 'true'
+      ARM_CLIENT_ID: ${{ secrets.AZURE_PLAN_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      STATE_ACCOUNT: ${{ secrets.AZURE_STATE_ACCOUNT }}
+      ANDESOPS_RELEASE: v0.1.0-alpha.3
+      ANDESOPS_WHEEL: andesops-0.1.0a3-py3-none-any.whl
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.10.5'
+          terraform_wrapper: false
+      - name: Install AndesOps
+        run: |
+          mkdir "$RUNNER_TEMP/andesops" && cd "$RUNNER_TEMP/andesops"
+          url="https://github.com/AndesOps/andesops/releases/download/$ANDESOPS_RELEASE"
+          curl --proto '=https' --retry 3 -fsSLO "$url/SHA256SUMS"
+          curl --proto '=https' --retry 3 -fsSLO "$url/$ANDESOPS_WHEEL"
+          sha256sum --strict --ignore-missing --check SHA256SUMS
+          python -m pip install --no-index --no-deps "./$ANDESOPS_WHEEL"
+      - name: Terraform init
+        run: terraform init -input=false -lockfile=readonly -backend-config="storage_account_name=$STATE_ACCOUNT"
+      - name: Terraform plan
+        id: plan
+        run: |
+          # Raw plans can hold sensitive values: keep them in the runner, never as artifacts.
+          terraform plan -input=false -no-color -lock=false -out="$RUNNER_TEMP/tfplan"
+          {
+            echo '## Terraform plan'
+            echo '```text'
+            terraform show -no-color "$RUNNER_TEMP/tfplan" | grep -E '^  # |^Plan:|^No changes'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          terraform show -json "$RUNNER_TEMP/tfplan" > "$RUNNER_TEMP/plan.json"
+          python ../scripts/plan_fingerprint.py "$RUNNER_TEMP/plan.json" >> "$GITHUB_OUTPUT"
+      - name: AndesOps review
+        run: |
+          andesops scan --plan "$RUNNER_TEMP/plan.json" --format text --include-addresses \
+            | tee "$RUNNER_TEMP/review.txt"
+          { echo '## AndesOps review'; echo '```text'; cat "$RUNNER_TEMP/review.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  apply:
+    name: Apply after approval
+    needs: plan
+    if: needs.plan.outputs.changes == 'true'
+    # A required reviewer protects this environment, and Azure only grants write access through it.
+    environment: azure-apply
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ARM_USE_OIDC: 'true'
+      ARM_USE_AZUREAD: 'true'
+      ARM_CLIENT_ID: ${{ secrets.AZURE_APPLY_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      STATE_ACCOUNT: ${{ secrets.AZURE_STATE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.10.5'
+          terraform_wrapper: false
+      - name: Terraform init
+        run: terraform init -input=false -lockfile=readonly -backend-config="storage_account_name=$STATE_ACCOUNT"
+      - name: Confirm that the reviewed plan has not changed
+        env:
+          REVIEWED: ${{ needs.plan.outputs.fingerprint }}
+        run: |
+          # Saved plans record the backend identity, so this job plans again and compares.
+          terraform plan -input=false -no-color -out="$RUNNER_TEMP/tfplan"
+          terraform show -json "$RUNNER_TEMP/tfplan" > "$RUNNER_TEMP/plan.json"
+          python ../scripts/plan_fingerprint.py "$RUNNER_TEMP/plan.json" > "$RUNNER_TEMP/current"
+          if [ -z "$REVIEWED" ] || ! grep -qxF "fingerprint=$REVIEWED" "$RUNNER_TEMP/current"; then
+            echo "::error::Azure or the plan changed after the review. Run the workflow again."
+            exit 1
+          fi
+      - name: Terraform apply
+        run: terraform apply -input=false -no-color "$RUNNER_TEMP/tfplan"
