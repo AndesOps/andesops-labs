@@ -92,7 +92,8 @@ jobs:
           python ../scripts/plan_fingerprint.py "$RUNNER_TEMP/plan.json" >> "$GITHUB_OUTPUT"
       - name: AndesOps review
         run: |
-          andesops scan --plan "$RUNNER_TEMP/plan.json" --format text --include-addresses \
+          andesops scan --plan "$RUNNER_TEMP/plan.json" --policy andesops.toml \
+            --format text --include-addresses \
             | tee "$RUNNER_TEMP/review.txt"
           { echo '## AndesOps review'; echo '```text'; cat "$RUNNER_TEMP/review.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 

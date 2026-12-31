@@ -54,3 +54,38 @@ resource "azurerm_subnet_network_security_group_association" "app" {
   subnet_id                 = azurerm_subnet.lab["app"].id
   network_security_group_id = azurerm_network_security_group.app.id
 }
+
+# Only HTTPS from inside the network.
+resource "azurerm_network_security_rule" "https" {
+  name                        = "AllowHttpsFromNetwork"
+  resource_group_name         = data.azurerm_resource_group.lab.name
+  network_security_group_name = azurerm_network_security_group.app.name
+  priority                    = 100
+  direction                   = "Inbound"
+  access                      = "Allow"
+  protocol                    = "Tcp"
+  source_address_prefix       = "10.20.0.0/16"
+  source_port_range           = "*"
+  destination_address_prefix  = "*"
+  destination_port_range      = "443"
+}
+
+resource "azurerm_route_table" "app" {
+  name                = "rt-app"
+  location            = data.azurerm_resource_group.lab.location
+  resource_group_name = data.azurerm_resource_group.lab.name
+}
+
+# Drops traffic to a range that the lab does not use.
+resource "azurerm_route" "unused" {
+  name                = "drop-unused-range"
+  resource_group_name = data.azurerm_resource_group.lab.name
+  route_table_name    = azurerm_route_table.app.name
+  address_prefix      = "10.99.0.0/16"
+  next_hop_type       = "None"
+}
+
+resource "azurerm_subnet_route_table_association" "app" {
+  subnet_id      = azurerm_subnet.lab["app"].id
+  route_table_id = azurerm_route_table.app.id
+}

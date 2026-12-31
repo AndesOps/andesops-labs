@@ -13,6 +13,7 @@ approval, `apply`. The network has no hourly cost; the state storage costs cents
   `rg-andesops-lab`, and only from the approved environment. No password or key is stored.
 
 AndesOps does not approve or block here: a person decides with its review in view.
+`andesops.toml` marks the `app` subnet as critical, so its changes need more attention.
 
 `scripts/setup_azure_oidc.sh` creates the connection. Deleting `rg-andesops-lab` removes it,
 together with the network and the state; the workflow fails until it is created again.
