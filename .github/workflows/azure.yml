@@ -109,7 +109,7 @@ jobs:
           { echo '## AndesOps review'; echo '```text'; cat "$RUNNER_TEMP/review.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   apply:
-    name: Terraform ${{ inputs.action == 'destroy' && 'Destroy' || 'Apply' }} (manual approval)
+    name: Apply or destroy (manual approval)
     needs: plan
     if: needs.plan.outputs.changes == 'true'
     # A required reviewer protects this environment, and Azure only grants write access through it.
