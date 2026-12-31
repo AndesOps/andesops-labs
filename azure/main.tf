@@ -30,7 +30,7 @@ data "azurerm_resource_group" "lab" {
 }
 
 resource "azurerm_virtual_network" "lab" {
-  name                = "vnet-andesops-lab"
+  name                = "vnet-andesops-lab-v2"
   location            = data.azurerm_resource_group.lab.location
   resource_group_name = data.azurerm_resource_group.lab.name
   address_space       = ["10.20.0.0/16"]
