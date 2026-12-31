@@ -130,7 +130,9 @@ def lifecycle(cwd, with_core):
         assert_impact(report)
         seed = next(s for s in report["impact_analysis"]["seeds"]
                     if s["address"] == PREFIX + "obsolete")
-        require(seed["status"] == "not_mapped", "Deleted declaration unexpectedly mapped")
+        # The prior state in the plan shows that nothing depended on the removed resource.
+        require(seed["status"] == "partial" and seed["potentially_affected"] == [],
+                "Removed resource was not resolved from the prior state")
     print("PASS lifecycle: create, update, replace, delete, no-op")
 
 
