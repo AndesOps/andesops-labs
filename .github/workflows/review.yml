@@ -18,7 +18,7 @@ jobs:
         with:
           persist-credentials: false
       # Commit under review in AndesOps/andesops#12; replace it with the release tag.
-      - uses: AndesOps/andesops@7fda00fbbf10407dbb0351d71a48d24bb8e2fd81
+      - uses: AndesOps/andesops@833d768ca28bf7466e1790f4976a761990d6d4ba
         with:
           plan: samples/azure-rename.plan.json
           include-addresses: 'true'
