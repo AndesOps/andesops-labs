@@ -3,9 +3,6 @@ name: Azure Lab
 on:
   pull_request:
     paths: ['azure/**', '.github/workflows/azure.yml']
-  push:
-    branches: [main]
-    paths: ['azure/**', '.github/workflows/azure.yml']
   workflow_dispatch:
 
 permissions:
@@ -38,9 +35,9 @@ jobs:
       - run: terraform validate
 
   plan:
-    name: Plan and review
+    name: Terraform Plan
     # Azure only trusts this repository's main branch, so pull requests never get access.
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -100,7 +97,7 @@ jobs:
           { echo '## AndesOps review'; echo '```text'; cat "$RUNNER_TEMP/review.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   apply:
-    name: Apply after approval
+    name: Terraform Apply (manual approval)
     needs: plan
     if: needs.plan.outputs.changes == 'true'
     # A required reviewer protects this environment, and Azure only grants write access through it.

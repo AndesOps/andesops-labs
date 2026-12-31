@@ -4,8 +4,9 @@ Plans, reviews and applies a small Azure network: `init`, `plan`, AndesOps revie
 approval, `apply`. The network has no hourly cost; the state storage costs cents.
 
 - Pull requests only validate the configuration. They never get Azure access.
-- After a merge to `main`, the workflow shows the plan and the AndesOps review in the run
-  summary, then waits for approval in the `azure-apply` environment.
+- Start it with **Run workflow** in Actions, on `main`. It shows the plan and
+  the AndesOps review in the run summary, then waits for approval in the `azure-apply`
+  environment.
 - After approval it plans again and applies only if the result is identical to the
   reviewed plan. Saved plans are not reused because they record the identity of the plan job.
 - The plan identity is read-only. The apply identity can only manage network resources in
