@@ -10,7 +10,7 @@ GitHub-hosted runner usage is subject to the organization's Actions allowance.
 | Lab | Expected Terraform operations | AndesOps coverage |
 | --- | --- | --- |
 | Lifecycle | create, update, replacement, delete, no-op | Implicit and explicit edges, direct/transitive potential impact, destructive gate |
-| Indexed/module | count, for_each, child module | Classifies changes; currently reports indexed/module instances as unmapped |
+| Indexed/module | count, for_each, child module | Maps every instance; a root change reaches all of them and the child module |
 
 Use Terraform 1.10.5 (CI pin) and Python 3.12+. From the repository root:
 
@@ -39,7 +39,7 @@ python scripts/run_labs.py --with-andesops
 
 The complete integration checks Terraform versus AndesOps operation counts, graph
 evidence, direction and distance of impact, destructive policy exit codes, and
-explicit reporting of unsupported graph coverage. A failed assertion fails the run.
+complete mapping of indexed and module instances. A failed assertion fails the run.
 
 ## GitHub Actions
 
