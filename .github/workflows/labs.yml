@@ -1,0 +1,64 @@
+name: Terraform Labs
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-labs:
+    name: Terraform scenarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.10.5'
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive scenarios
+      - run: python scripts/run_labs.py
+
+  andesops-integration:
+    name: AndesOps integration (manual main only)
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: terraform-labs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require read-only core credential
+        env:
+          CORE_TOKEN: ${{ secrets.ANDESOPS_CORE_READ_TOKEN }}
+        run: |
+          if [ -z "$CORE_TOKEN" ]; then
+            echo "::error::Configure ANDESOPS_CORE_READ_TOKEN (read-only access to AndesOps/andesops)."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: AndesOps/andesops
+          ref: 7b1536ce51badedd834d40824dd5cd71df447838
+          token: ${{ secrets.ANDESOPS_CORE_READ_TOKEN }}
+          path: core
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.10.5'
+          terraform_wrapper: false
+      - run: python -m pip install ./core
+      - run: python scripts/run_labs.py --with-andesops
