@@ -94,6 +94,17 @@ def assert_impact(report):
             f"Unexpected network impact: {targets}")
 
 
+def assert_indexed_impact(report, dependents):
+    require(report["dependency_graph"]["unmapped_resource_count"] == 0,
+            "Indexed or module resources are not mapped")
+    seeds = {seed["address"]: {item["address"]: item["distance"]
+                               for item in seed["potentially_affected"]}
+             for seed in report["impact_analysis"]["seeds"]}
+    require(seeds.pop(PREFIX + "root") == dict.fromkeys(dependents, 1),
+            "Root change does not reach every instance and the child module")
+    require(not any(seeds.values()), "Unexpected impact between independent instances")
+
+
 def lifecycle(cwd, with_core):
     run(["terraform", "init", "-input=false", "-no-color"], cwd)
     run(["terraform", "validate", "-no-color"], cwd)
@@ -134,11 +145,8 @@ def indexed(cwd, with_core):
             "Unexpected indexed/module instances")
     if with_core:
         report = core_report(cwd, path, raw, 0)
-        require(report["dependency_graph"]["unmapped_resource_count"] == 5,
-                "Expected current graph coverage limitation")
-        require(report["impact_analysis"]["unmapped_seed_count"] == 5,
-                "Expected unmapped indexed/module seeds")
-    print("PASS indexed: count, for_each, child module (graph limitations explicit)")
+        assert_indexed_impact(report, expected - {PREFIX + "root"})
+    print("PASS indexed: count, for_each, child module")
 
 
 def main():
