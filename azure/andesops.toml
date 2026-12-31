@@ -1,0 +1,6 @@
+# What matters in this lab. It blocks nothing: a person approves each change.
+version = 1
+
+[[critical]]
+name = "App subnet"
+addresses = ['azurerm_subnet.lab["app"]', "azurerm_subnet_*.app"]
