@@ -52,3 +52,6 @@ local.tfrc
 __pycache__/
 *.pyc
 core/
+
+# Sanitized sample: structure, names and tags only
+!samples/azure-rename.plan.json

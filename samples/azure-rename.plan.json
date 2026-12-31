@@ -1,0 +1,379 @@
+{
+ "complete": true,
+ "configuration": {
+  "root_module": {
+   "resources": [
+    {
+     "address": "azurerm_network_security_group.app",
+     "expressions": {
+      "location": {
+       "references": [
+        "azurerm_resource_group.lab.location",
+        "azurerm_resource_group.lab"
+       ]
+      },
+      "name": {
+       "constant_value": "nsg-app"
+      },
+      "resource_group_name": {
+       "references": [
+        "azurerm_resource_group.lab.name",
+        "azurerm_resource_group.lab"
+       ]
+      }
+     },
+     "mode": "managed",
+     "name": "app",
+     "provider_config_key": "azurerm",
+     "schema_version": 0,
+     "type": "azurerm_network_security_group"
+    },
+    {
+     "address": "azurerm_resource_group.lab",
+     "expressions": {
+      "location": {
+       "constant_value": "eastus"
+      },
+      "name": {
+       "constant_value": "rg-andesops-lab"
+      }
+     },
+     "mode": "managed",
+     "name": "lab",
+     "provider_config_key": "azurerm",
+     "schema_version": 0,
+     "type": "azurerm_resource_group"
+    },
+    {
+     "address": "azurerm_subnet.lab",
+     "expressions": {
+      "address_prefixes": {
+       "references": [
+        "each.value"
+       ]
+      },
+      "name": {
+       "references": [
+        "each.key"
+       ]
+      },
+      "resource_group_name": {
+       "references": [
+        "azurerm_resource_group.lab.name",
+        "azurerm_resource_group.lab"
+       ]
+      },
+      "virtual_network_name": {
+       "references": [
+        "azurerm_virtual_network.lab.name",
+        "azurerm_virtual_network.lab"
+       ]
+      }
+     },
+     "for_each_expression": {
+      "constant_value": {
+       "app": 1,
+       "data": 2
+      }
+     },
+     "mode": "managed",
+     "name": "lab",
+     "provider_config_key": "azurerm",
+     "schema_version": 0,
+     "type": "azurerm_subnet"
+    },
+    {
+     "address": "azurerm_subnet_network_security_group_association.app",
+     "expressions": {
+      "network_security_group_id": {
+       "references": [
+        "azurerm_network_security_group.app.id",
+        "azurerm_network_security_group.app"
+       ]
+      },
+      "subnet_id": {
+       "references": [
+        "azurerm_subnet.lab[\"app\"].id",
+        "azurerm_subnet.lab[\"app\"]",
+        "azurerm_subnet.lab"
+       ]
+      }
+     },
+     "mode": "managed",
+     "name": "app",
+     "provider_config_key": "azurerm",
+     "schema_version": 0,
+     "type": "azurerm_subnet_network_security_group_association"
+    },
+    {
+     "address": "azurerm_virtual_network.lab",
+     "expressions": {
+      "address_space": {
+       "constant_value": [
+        "10.20.0.0/16"
+       ]
+      },
+      "location": {
+       "references": [
+        "azurerm_resource_group.lab.location",
+        "azurerm_resource_group.lab"
+       ]
+      },
+      "name": {
+       "references": [
+        "var.vnet"
+       ]
+      },
+      "resource_group_name": {
+       "references": [
+        "azurerm_resource_group.lab.name",
+        "azurerm_resource_group.lab"
+       ]
+      },
+      "tags": {
+       "references": [
+        "var.tag"
+       ]
+      }
+     },
+     "mode": "managed",
+     "name": "lab",
+     "provider_config_key": "azurerm",
+     "schema_version": 0,
+     "type": "azurerm_virtual_network"
+    }
+   ],
+   "variables": {
+    "tag": {
+     "default": "one"
+    },
+    "vnet": {
+     "default": "vnet-andesops-lab"
+    }
+   }
+  }
+ },
+ "errored": false,
+ "format_version": "1.2",
+ "prior_state": {
+  "format_version": "1.0",
+  "values": {
+   "root_module": {
+    "resources": [
+     {
+      "address": "azurerm_network_security_group.app",
+      "depends_on": [
+       "azurerm_resource_group.lab"
+      ],
+      "mode": "managed",
+      "name": "app",
+      "type": "azurerm_network_security_group"
+     },
+     {
+      "address": "azurerm_resource_group.lab",
+      "mode": "managed",
+      "name": "lab",
+      "type": "azurerm_resource_group"
+     },
+     {
+      "address": "azurerm_subnet.lab[\"app\"]",
+      "depends_on": [
+       "azurerm_resource_group.lab",
+       "azurerm_virtual_network.lab"
+      ],
+      "index": "app",
+      "mode": "managed",
+      "name": "lab",
+      "type": "azurerm_subnet"
+     },
+     {
+      "address": "azurerm_subnet.lab[\"data\"]",
+      "depends_on": [
+       "azurerm_resource_group.lab",
+       "azurerm_virtual_network.lab"
+      ],
+      "index": "data",
+      "mode": "managed",
+      "name": "lab",
+      "type": "azurerm_subnet"
+     },
+     {
+      "address": "azurerm_subnet_network_security_group_association.app",
+      "depends_on": [
+       "azurerm_network_security_group.app",
+       "azurerm_resource_group.lab",
+       "azurerm_subnet.lab",
+       "azurerm_virtual_network.lab"
+      ],
+      "mode": "managed",
+      "name": "app",
+      "type": "azurerm_subnet_network_security_group_association"
+     },
+     {
+      "address": "azurerm_virtual_network.lab",
+      "depends_on": [
+       "azurerm_resource_group.lab"
+      ],
+      "mode": "managed",
+      "name": "lab",
+      "type": "azurerm_virtual_network"
+     }
+    ]
+   }
+  }
+ },
+ "resource_changes": [
+  {
+   "address": "azurerm_network_security_group.app",
+   "change": {
+    "actions": [
+     "no-op"
+    ],
+    "after": {
+     "name": "nsg-app",
+     "tags": {}
+    },
+    "after_unknown": {},
+    "before": {
+     "name": "nsg-app",
+     "tags": {}
+    }
+   },
+   "mode": "managed",
+   "name": "app",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "type": "azurerm_network_security_group"
+  },
+  {
+   "address": "azurerm_resource_group.lab",
+   "change": {
+    "actions": [
+     "no-op"
+    ],
+    "after": {
+     "name": "rg-andesops-lab",
+     "tags": {}
+    },
+    "after_unknown": {},
+    "before": {
+     "name": "rg-andesops-lab",
+     "tags": {}
+    }
+   },
+   "mode": "managed",
+   "name": "lab",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "type": "azurerm_resource_group"
+  },
+  {
+   "action_reason": "replace_because_cannot_update",
+   "address": "azurerm_subnet.lab[\"app\"]",
+   "change": {
+    "actions": [
+     "delete",
+     "create"
+    ],
+    "after": {
+     "name": "snet-app"
+    },
+    "after_unknown": {},
+    "before": {
+     "name": "snet-app"
+    },
+    "replace_paths": [
+     [
+      "virtual_network_name"
+     ]
+    ]
+   },
+   "index": "app",
+   "mode": "managed",
+   "name": "lab",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "type": "azurerm_subnet"
+  },
+  {
+   "action_reason": "replace_because_cannot_update",
+   "address": "azurerm_subnet.lab[\"data\"]",
+   "change": {
+    "actions": [
+     "delete",
+     "create"
+    ],
+    "after": {
+     "name": "snet-data"
+    },
+    "after_unknown": {},
+    "before": {
+     "name": "snet-data"
+    },
+    "replace_paths": [
+     [
+      "virtual_network_name"
+     ]
+    ]
+   },
+   "index": "data",
+   "mode": "managed",
+   "name": "lab",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "type": "azurerm_subnet"
+  },
+  {
+   "action_reason": "replace_because_cannot_update",
+   "address": "azurerm_subnet_network_security_group_association.app",
+   "change": {
+    "actions": [
+     "delete",
+     "create"
+    ],
+    "after": {},
+    "after_unknown": {},
+    "before": {},
+    "replace_paths": [
+     [
+      "subnet_id"
+     ]
+    ]
+   },
+   "mode": "managed",
+   "name": "app",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "type": "azurerm_subnet_network_security_group_association"
+  },
+  {
+   "action_reason": "replace_because_cannot_update",
+   "address": "azurerm_virtual_network.lab",
+   "change": {
+    "actions": [
+     "delete",
+     "create"
+    ],
+    "after": {
+     "name": "vnet-renamed",
+     "tags": {
+      "stage": "one"
+     }
+    },
+    "after_unknown": {},
+    "before": {
+     "name": "vnet-andesops-lab",
+     "tags": {
+      "stage": "one"
+     }
+    },
+    "replace_paths": [
+     [
+      "name"
+     ]
+    ]
+   },
+   "mode": "managed",
+   "name": "lab",
+   "provider_name": "registry.terraform.io/hashicorp/azurerm",
+   "type": "azurerm_virtual_network"
+  }
+ ],
+ "terraform_version": "1.10.5",
+ "timestamp": "2026-12-31T02:06:20Z"
+}
