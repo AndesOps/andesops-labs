@@ -17,8 +17,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      # Commit under review in AndesOps/andesops#12; replace it with the release tag.
-      - uses: AndesOps/andesops@833d768ca28bf7466e1790f4976a761990d6d4ba
+      # Commit under review in AndesOps/andesops-action#1; replace it with a release.
+      - uses: AndesOps/andesops-action@49d8e2ff4fc104505e46ddab79da98b25f8e9c3c
         with:
           plan: samples/azure-rename.plan.json
           include-addresses: 'true'
