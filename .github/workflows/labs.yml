@@ -34,8 +34,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      ANDESOPS_RELEASE: v0.1.0-alpha.7
-      ANDESOPS_WHEEL: andesops-0.1.0a7-py3-none-any.whl
+      ANDESOPS_RELEASE: v0.1.0-alpha.8
+      ANDESOPS_WHEEL: andesops-0.1.0a8-py3-none-any.whl
     steps:
       - uses: actions/checkout@v4
         with:
