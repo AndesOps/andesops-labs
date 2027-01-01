@@ -130,9 +130,15 @@ jobs:
       - name: Confirm that nothing was left
         if: always()
         run: |
-          left=$(az rest --method get --url "$GROUP/resources?api-version=2021-04-01" --query "value[?tags.purpose=='inventory-test'].name" --output tsv)
-          if [ -n "$left" ]; then
-            echo "::error::Delete these resources of rg-andesops-lab by hand: $left"
-            exit 1
-          fi
-          echo "Nothing was left in Azure."
+          # Azure can list a database for some minutes after deleting it.
+          for attempt in $(seq 20); do
+            left=$(az rest --method get --url "$GROUP/resources?api-version=2021-04-01" --query "value[?tags.purpose=='inventory-test'].name" --output tsv)
+            if [ -z "$left" ]; then
+              echo "Nothing was left in Azure."
+              exit 0
+            fi
+            echo "Attempt $attempt: still listed: $left"
+            sleep 15
+          done
+          echo "::error::Delete these resources of rg-andesops-lab by hand: $left"
+          exit 1
