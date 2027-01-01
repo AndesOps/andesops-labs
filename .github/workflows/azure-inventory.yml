@@ -118,7 +118,10 @@ jobs:
       - name: Confirm that nothing was left
         if: always()
         run: |
-          left=$(az resource list --resource-group rg-andesops-lab --tag purpose=inventory-test --query '[].name' --output tsv)
+          # The identity can read only network resources.
+          query="[?tags.purpose=='inventory-test'].name"
+          left=$(az network vnet list --resource-group rg-andesops-lab --query "$query" --output tsv)
+          left+=$(az network nic list --resource-group rg-andesops-lab --query "$query" --output tsv)
           if [ -n "$left" ]; then
             echo "::error::Delete these resources of rg-andesops-lab by hand: $left"
             exit 1
