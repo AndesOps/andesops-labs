@@ -1,7 +1,7 @@
 name: Azure Inventory
 
-# Two teams share a network. One plans to delete it, and AndesOps must find in Azure what the
-# other team connected. Everything is created, checked and deleted in one run.
+# One team shares services. It plans to delete them, and AndesOps must find in Azure who uses them.
+# Everything is free, and is created, checked and deleted in one run.
 on:
   pull_request:
     paths: ['scenarios/azure-inventory/**', 'scripts/check_inventory.py', '.github/workflows/azure-inventory.yml']
@@ -29,7 +29,7 @@ jobs:
           terraform_wrapper: false
       - run: terraform fmt -check -recursive scenarios/azure-inventory
       - run: |
-          for project in network other-team; do
+          for project in platform other-team; do
             terraform -chdir="scenarios/azure-inventory/$project" init -input=false -lockfile=readonly
             terraform -chdir="scenarios/azure-inventory/$project" validate
           done
@@ -41,7 +41,7 @@ jobs:
     # A required reviewer protects this environment, and Azure only grants write access through it.
     environment: azure-apply
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
@@ -54,9 +54,10 @@ jobs:
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       TF_IN_AUTOMATION: 'true'
-      # The code of andesops pull request 42, until a version includes it.
-      ANDESOPS_COMMIT: 4ba4c305ed01244803c73be6ab4436ad55f878fb
-      RESOURCE_GRAPH: https://management.azure.com/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01
+      # The code of andesops pull request 44, until a version includes it.
+      ANDESOPS_COMMIT: 8688b8b6d53183015f6900cf18b6c4c2a510d7b4
+      TF_VAR_suffix: ${{ github.run_id }}
+      GROUP: https://management.azure.com/subscriptions/${{ secrets.AZURE_SUBSCRIPTION_ID }}/resourceGroups/rg-andesops-lab
     steps:
       - uses: actions/checkout@v4
         with:
@@ -72,56 +73,64 @@ jobs:
         run: pip install "git+https://github.com/AndesOps/andesops@$ANDESOPS_COMMIT"
       - name: Prepare Terraform
         run: |
-          terraform -chdir=network init -input=false -lockfile=readonly
+          terraform -chdir=platform init -input=false -lockfile=readonly
           terraform -chdir=other-team init -input=false -lockfile=readonly
-      - name: One team creates its network
-        run: terraform -chdir=network apply -input=false -no-color -auto-approve
-      - name: Another team connects to it
+          ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/unused"
+          echo "TF_VAR_public_key=$(cat "$RUNNER_TEMP/unused.pub")" >> "$GITHUB_ENV"
+          rm "$RUNNER_TEMP/unused"
+      - name: One team creates what it shares
+        run: terraform -chdir=platform apply -input=false -no-color -auto-approve
+      - name: Another team uses it from its own Terraform
         run: terraform -chdir=other-team apply -input=false -no-color -auto-approve
-      - name: Plan to delete the network, without applying it
-        run: |
-          terraform -chdir=network plan -destroy -input=false -no-color -out="$RUNNER_TEMP/tfplan"
-          terraform -chdir=network show -json "$RUNNER_TEMP/tfplan" > "$RUNNER_TEMP/plan.json"
-      - name: Sign in to ask Azure
+      - name: Sign in to Azure
         uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
         with:
           client-id: ${{ secrets.AZURE_APPLY_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      - name: Save the inventory
+      - name: Another team uses it without Terraform
+        run: ./web_app.sh create
+      - name: Plan to delete, without applying it
         run: |
-          andesops inventory > "$RUNNER_TEMP/request.json"
-          for attempt in $(seq 20); do
-            az rest --method post --url "$RESOURCE_GRAPH" --body "@$RUNNER_TEMP/request.json" --output json > "$RUNNER_TEMP/azure.json"
-            if python ../../scripts/check_inventory.py ready "$RUNNER_TEMP/azure.json"; then
-              echo "Azure shows the connections (attempt $attempt)."
-              exit 0
-            fi
-            sleep 15
+          for project in platform other-team; do
+            terraform -chdir="$project" plan -destroy -input=false -no-color -out="$RUNNER_TEMP/tfplan" > /dev/null
+            terraform -chdir="$project" show -json "$RUNNER_TEMP/tfplan" > "$RUNNER_TEMP/$project.json"
           done
-          echo "::error::Azure did not show the new resources in time. Run the workflow again."
-          exit 1
       - name: AndesOps review
         run: |
-          scan=(andesops scan --plan "$RUNNER_TEMP/plan.json" --inventory "$RUNNER_TEMP/azure.json" --include-addresses)
-          "${scan[@]}" --format text | tee "$RUNNER_TEMP/review.txt"
-          { echo '## AndesOps review'; echo '```text'; cat "$RUNNER_TEMP/review.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          "${scan[@]}" --format json > "$RUNNER_TEMP/review.json"
-          python ../../scripts/check_inventory.py review "$RUNNER_TEMP/review.json"
+          review() { andesops scan --plan "$RUNNER_TEMP/$1.json" --inventory "$RUNNER_TEMP/azure.json" --include-addresses --format "$2"; }
+          check() {
+            andesops inventory --save "$RUNNER_TEMP/azure.json"
+            review platform json > "$RUNNER_TEMP/platform-review.json"
+            review other-team json > "$RUNNER_TEMP/other-review.json"
+            python ../../scripts/check_inventory.py platform "$RUNNER_TEMP/platform-review.json" "$TF_VAR_suffix" &&
+              python ../../scripts/check_inventory.py machines "$RUNNER_TEMP/other-review.json" "$TF_VAR_suffix"
+          }
+          # Azure needs some minutes to show new resources and roles.
+          result=1
+          for attempt in $(seq 30); do
+            echo "Attempt $attempt"
+            if check; then result=0; break; fi
+            sleep 20
+          done
+          for project in platform other-team; do
+            { echo "## Deleting $project"; echo '```text'; review "$project" text; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          exit "$result"
       # These run even if something failed, so that nothing stays in Azure.
+      - name: Delete the web application
+        if: always()
+        run: ./web_app.sh delete
       - name: Delete what the other team created
         if: always()
         run: terraform -chdir=other-team destroy -input=false -no-color -auto-approve
-      - name: Delete the network
+      - name: Delete what the first team shared
         if: always()
-        run: terraform -chdir=network destroy -input=false -no-color -auto-approve
+        run: terraform -chdir=platform destroy -input=false -no-color -auto-approve
       - name: Confirm that nothing was left
         if: always()
         run: |
-          # The identity can read only network resources.
-          query="[?tags.purpose=='inventory-test'].name"
-          left=$(az network vnet list --resource-group rg-andesops-lab --query "$query" --output tsv)
-          left+=$(az network nic list --resource-group rg-andesops-lab --query "$query" --output tsv)
+          left=$(az rest --method get --url "$GROUP/resources?api-version=2021-04-01" --query "value[?tags.purpose=='inventory-test'].name" --output tsv)
           if [ -n "$left" ]; then
             echo "::error::Delete these resources of rg-andesops-lab by hand: $left"
             exit 1

@@ -1,6 +1,6 @@
-"""Require that AndesOps finds in Azure what the plan of a network does not know.
+"""Require that AndesOps finds in Azure what the plans of the two teams do not know.
 
-Usage: check_inventory.py ready AZURE_JSON, or check_inventory.py review REPORT_JSON
+Usage: check_inventory.py platform|machines REPORT_JSON SUFFIX
 """
 
 import json
@@ -8,39 +8,57 @@ import sys
 from pathlib import Path
 
 GROUP = "rg-andesops-lab"
-WORKER = ("network interface", f"{GROUP}/nic-inventory-worker")
-HUB = ("peered network", f"{GROUP}/vnet-inventory-hub")
-EXPECTED = {
-    "azurerm_virtual_network.app": {WORKER, HUB},
-    'azurerm_subnet.app["data"]': {WORKER},
-    'azurerm_subnet.app["app"]': set(),
-}
 
 
-def ready(answer: dict) -> bool:
-    """Azure needs some time to show new resources, and their connections."""
-    rows = {row["id"].lower().rsplit("/", 1)[-1]: row["links"] or [] for row in answer["data"]}
-    peers = " ".join(rows.get("vnet-inventory-app", ())).lower()
-    return "vnet-inventory-hub" in peers and bool(rows.get("nic-inventory-worker"))
+def expected(mode: str, suffix: str) -> dict:
+    """For each deleted resource: who uses it, and what is inside it, with the evidence."""
+    machines = ("virtual machine scale set", f"{GROUP}/vmss-inventory")
+    worker = ("network interface", f"{GROUP}/nic-inventory-worker", "reference")
+    hub = ("virtual network", f"{GROUP}/vnet-inventory-hub", "reference")
+    web = ("web app", f"{GROUP}/app-inventory-{suffix}")
+    identity = ("managed identity", f"{GROUP}/id-inventory-machines", "role")
+    if mode == "machines":
+        return {"azurerm_linux_virtual_machine_scale_set.machines": {"uses": {
+            ("virtual network", f"{GROUP}/vnet-inventory-app", "reference"),
+            ("storage account", f"{GROUP}/stinv{suffix}", "address"),
+            ("Cosmos DB account", f"{GROUP}/cosmos-inv-{suffix}", "role")}}}
+    return {
+        "azurerm_virtual_network.app": {
+            "used_by": {worker, hub, (*machines, "reference")}},
+        'azurerm_subnet.app["data"]': {"used_by": {worker}},
+        'azurerm_subnet.app["app"]': {"used_by": {(*machines, "reference")}},
+        "azurerm_storage_account.logs": {"used_by": {(*machines, "address")}},
+        "azurerm_cosmosdb_account.orders": {"used_by": {(*machines, "role"), identity}},
+        "azurerm_key_vault.secrets": {"used_by": {(*web, "role")}},
+        "azurerm_service_plan.web": {"used_by": {(*web, "reference")}},
+        "azurerm_shared_image_gallery.images": {"contains": {
+            ("image gallery", f"{GROUP}/gal_inventory/base", "inside")}},
+    }
 
 
-def review(report: dict) -> str:
-    if missing := report["azure_inventory"]["missing_networks"]:
-        return f"{len(missing)} networks are not in the inventory."
-    found = {item["address"]: {(user["kind"], user["name"].lower())
-                               for user in item.get("used_in_azure_by", [])}
-             for item in report["risk_assessment"]["changes"]}
-    return "" if found == EXPECTED else f"Expected {EXPECTED}\nFound {found}"
+def problems(mode: str, suffix: str, report: dict) -> list[str]:
+    if missing := report["azure_inventory"]["missing_resources"]:
+        return [f"{len(missing)} resources are not in the inventory yet."]
+    changes = {item["address"]: item.get("azure", {})
+               for item in report["risk_assessment"]["changes"]}
+    result = []
+    for address, groups in expected(mode, suffix).items():
+        for group in ("uses",) if mode == "machines" else ("used_by", "contains"):
+            found = {(one["kind"], one["name"].lower(), one["evidence"])
+                     for one in changes.get(address, {}).get(group, {}).get("resources", [])}
+            if found != groups.get(group, set()):
+                result.append(f"{address} {group}: expected {sorted(groups.get(group, ()))}, "
+                              f"found {sorted(found)}")
+    if mode == "platform" and changes.keys() != expected(mode, suffix).keys():
+        result.append(f"The plan deletes {sorted(changes)}")
+    return result
 
 
 def main() -> None:
-    mode, path = sys.argv[1:]
-    content = json.loads(Path(path).read_text(encoding="utf-8"))
-    if mode == "ready":
-        raise SystemExit(0 if ready(content) else 1)
-    if problem := review(content):
-        raise SystemExit(problem)
-    print("PASS: AndesOps found the network interface and the peered network of the other team.")
+    mode, path, suffix = sys.argv[1:]
+    if found := problems(mode, suffix, json.loads(Path(path).read_text(encoding="utf-8"))):
+        raise SystemExit("\n".join(found))
+    print(f"PASS: {mode}, every connection was found and nothing else.")
 
 
 if __name__ == "__main__":
