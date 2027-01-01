@@ -32,7 +32,7 @@ def expected(mode: str, suffix: str) -> dict:
         "azurerm_key_vault.secrets": {"used_by": {(*web, "role")}},
         "azurerm_service_plan.web": {"used_by": {(*web, "reference")}},
         "azurerm_shared_image_gallery.images": {"contains": {
-            ("image gallery", f"{GROUP}/gal_inventory/base", "inside")}},
+            ("image definition", f"{GROUP}/gal_inventory/base", "inside")}},
     }
 
 
