@@ -54,8 +54,6 @@ jobs:
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       TF_IN_AUTOMATION: 'true'
-      # The code of andesops pull request 44, until a version includes it.
-      ANDESOPS_COMMIT: 8688b8b6d53183015f6900cf18b6c4c2a510d7b4
       TF_VAR_suffix: ${{ github.run_id }}
       GROUP: https://management.azure.com/subscriptions/${{ secrets.AZURE_SUBSCRIPTION_ID }}/resourceGroups/rg-andesops-lab
     steps:
@@ -70,7 +68,7 @@ jobs:
           terraform_version: '1.10.5'
           terraform_wrapper: false
       - name: Install AndesOps
-        run: pip install "git+https://github.com/AndesOps/andesops@$ANDESOPS_COMMIT"
+        run: pip install andesops==0.1.0a10
       - name: Prepare Terraform
         run: |
           terraform -chdir=platform init -input=false -lockfile=readonly
