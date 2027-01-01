@@ -92,3 +92,8 @@ None of them stores a password or a personal token.
 They compare the review with the plan, and a small network with its result in Azure. They do not
 measure real interruptions, and they cover few services. Do not add real plans here: use synthetic
 or sanitized ones.
+
+## License
+
+[Apache License 2.0](LICENSE). You can use, change and share it, also in a company, if you keep
+the notices. It comes without warranty.
