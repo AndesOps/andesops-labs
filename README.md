@@ -25,7 +25,7 @@ check that what it says matches what Terraform does, and work as examples to cop
 | Lab | What it shows | Needs a cloud account |
 | --- | --- | --- |
 | [Local scenarios](#run-the-local-scenarios) | Plans that Terraform generates with local resources, compared with the review | No |
-| [Shared network](scenarios/azure-inventory) | Two teams share a network, and AndesOps finds in Azure what the plan of one does not know about the other | Yes |
+| [Shared services](scenarios/azure-inventory) | Two teams share a network, a database, storage and more, and AndesOps finds in Azure what the plan of one does not know about the other | Yes |
 | [Azure network](azure/README.md) | A complete pipeline: plan, review, manual approval and apply | Yes |
 | [Pull request comment](samples/README.md) | The [action](https://github.com/AndesOps/andesops-action) that comments a review | No |
 
@@ -83,7 +83,7 @@ second plan. Plans and state are never committed or uploaded.
 | Workflow | When | What it does |
 | --- | --- | --- |
 | **Terraform Labs** | Every pull request and push to `main` | Runs the scenarios, alone and with the published AndesOps package, after checking its SHA-256 |
-| **Azure Inventory** | By hand, with approval | Creates two networks and a network interface, reviews a plan that deletes one network, and deletes everything |
+| **Azure Inventory** | By hand, with approval | Creates free services of two teams, reviews the plans that delete them, and deletes everything |
 | **Azure Lab** | By hand, on `main` | Plans, reviews, waits for approval and applies |
 | **Pull Request Review** | When the sample changes | Writes the review as a comment |
 
