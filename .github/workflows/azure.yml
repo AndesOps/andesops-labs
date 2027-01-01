@@ -65,8 +65,8 @@ jobs:
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       STATE_ACCOUNT: ${{ secrets.AZURE_STATE_ACCOUNT }}
-      ANDESOPS_RELEASE: v0.1.0-alpha.8
-      ANDESOPS_WHEEL: andesops-0.1.0a8-py3-none-any.whl
+      ANDESOPS_RELEASE: v0.1.0-alpha.9
+      ANDESOPS_WHEEL: andesops-0.1.0a9-py3-none-any.whl
     steps:
       - uses: actions/checkout@v4
         with:
